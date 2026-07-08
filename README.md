@@ -2,6 +2,7 @@
 
 A production-ready system that converts natural language questions into SQL queries using Retrieval-Augmented Generation (RAG), with automatic SQL repair, caching, and comprehensive monitoring.
 
+![Overview](image.png)
 ## 📋 Table of Contents
 
 - [Architecture](#architecture)
