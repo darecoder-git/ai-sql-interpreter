@@ -2,11 +2,13 @@
 Multi-purpose caching service for query results, embeddings, and SQL.
 Supports TTL-based expiration and cache statistics.
 """
+
 import hashlib
 import logging
 from datetime import datetime, timedelta
 from typing import Any, Optional, Dict
 from backend.monitoring.metrics import get_metrics
+
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +68,10 @@ class CacheService:
         logger.debug(f"Cache hit for {cache_type}: {cache_key}")
         return value
     
+
+
+
+
     def set(self, key: Any, value: Any, cache_type: str = "default", ttl_seconds: int = None):
         """Store value in cache.
         
@@ -89,6 +95,7 @@ class CacheService:
     def cleanup_expired(self):
         """Remove all expired entries."""
         now = datetime.now()
+         
         expired_keys = [
             k for k, (v, exp) in self.cache.items()
             if now > exp

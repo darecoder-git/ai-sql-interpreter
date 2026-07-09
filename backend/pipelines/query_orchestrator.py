@@ -6,11 +6,13 @@ No business logic - only service coordination. Tracks comprehensive metrics and 
 import logging
 import time
 from typing import Dict, Any, Optional
+
 from backend.services.retrieval_service import RetrievalService
 from backend.services.sql_service import SQLService
 from backend.services.execution_service import ExecutionService
 from backend.services.chart_service import ChartService
 from backend.validation.sql_validator import SQLValidator
+
 from backend.config import DUCKDB_PATH, CHROMA_PERSIST_DIR
 from backend.monitoring.metrics import get_metrics
 
@@ -29,16 +31,17 @@ class QueryOrchestrator:
     ):
         """
         Initialize orchestrator with service parameters.
-        
         Args:
             db_path: Path to DuckDB database
             chroma_dir: Path to Chroma vector store
             llm_base_url: Base URL for LLM API
             llm_model: LLM model name
         """
+
         self.db_path = db_path
         self.chroma_dir = chroma_dir
         self.sql_service = SQLService(llm_base_url=llm_base_url, model=llm_model)
+
         logger.info(f"Initialized QueryOrchestrator", extra={
             "db_path": db_path,
             "chroma_dir": chroma_dir,
@@ -113,12 +116,14 @@ class QueryOrchestrator:
                 )
                 return result
             
+
             # Step 2: Generate SQL
             logger.debug("Step 2: Generating SQL")
             sql = self.sql_service.generate_sql(question, schema)
             result["generated_sql"] = sql
             logger.debug(f"Generated SQL", extra={"sql": sql[:100]})
             
+
             # Step 3: Validate SQL
             logger.debug("Step 3: Validating SQL syntax")
             is_valid, validation_msg = SQLValidator.validate_syntax(sql)
@@ -134,6 +139,7 @@ class QueryOrchestrator:
                 )
                 return result
             
+
             # Step 4: Execute SQL with repair attempts
             logger.debug("Step 4: Executing SQL")
             execution_result = ExecutionService.execute_with_columns(sql, self.db_path)

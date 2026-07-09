@@ -20,7 +20,7 @@ BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
 
 question = st.text_input(
     "Ask a question",
-    placeholder="What were the top selling categories in 2018?"
+    placeholder="What were the top selling categories in 2025?"
 )
 
 if question:

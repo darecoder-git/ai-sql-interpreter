@@ -2,7 +2,8 @@ import chromadb
 import ollama
 
 client = chromadb.PersistentClient(path="chroma_db")
-collection = client.get_collection(name="schema_metadata")
+collection = client.get_collection(name="schema_metadata") 
+# collection = client.create_collection(name="schema_metadata")  # Uncomment if the collection doesn't exist
 
 
 def retrieve_schema(question, top_k=5):

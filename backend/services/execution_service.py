@@ -187,6 +187,7 @@ class ExecutionService:
             return response
         
         except Exception as e:
+            
             execution_time = time.time() - start_time
             response = {
                 "success": False,
