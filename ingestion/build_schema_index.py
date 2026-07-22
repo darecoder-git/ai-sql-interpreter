@@ -1,7 +1,7 @@
 """Backward-compatible entrypoint for loading CSVs into DuckDB."""
 
 import json
-from ingestion.index_pipeline import discover_csv_sources, load_csvs_into_duckdb, DEFAULT_DATA_DIR, DEFAULT_DUCKDB_PATH
+from ingestion.duckdb_loader import discover_csv_sources, load_csvs_into_duckdb, DEFAULT_DATA_DIR, DEFAULT_DUCKDB_PATH
 
 
 def main() -> None:

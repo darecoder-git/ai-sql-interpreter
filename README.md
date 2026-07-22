@@ -126,13 +126,24 @@ Response with results, chart, metrics
    # Edit .env with your configuration
    ```
 
-5. **Run one-time ingestion and indexing**
+5. **Load raw CSVs into DuckDB**
   ```bash
-  # Loads CSVs -> builds DuckDB tables -> creates contextual/proposition chunks -> embeds to Chroma
+  python ingestion/build_schema_index.py
+  ```
+
+6. **Build the RAG schema index**
+  ```bash
+  # Creates schema documents -> splits them into contextual chunks -> embeds into Chroma
+  python ingestion/embed_schema.py
+  ```
+
+7. **Or run the full connected pipeline**
+  ```bash
+  # Loads CSVs into DuckDB and then incrementally rebuilds only changed schema chunks
   python ingestion/index_pipeline.py
   ```
 
-  Re-running the same command performs incremental updates for only changed or new tables. Use `--force` to rebuild everything.
+  Re-running the full pipeline performs incremental updates for only changed or new tables. Use `--force` to rebuild everything.
 
   ```bash
   # Force a full rebuild when data or indexing strategy changes
