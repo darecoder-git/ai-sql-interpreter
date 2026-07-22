@@ -1,26 +1,14 @@
-import duckdb
+"""Backward-compatible entrypoint for loading CSVs into DuckDB."""
 
-conn = duckdb.connect("ecommerce.duckdb")
+import json
+from ingestion.index_pipeline import discover_csv_sources, load_csvs_into_duckdb, DEFAULT_DATA_DIR, DEFAULT_DUCKDB_PATH
 
 
-# /Users/purkayastha7/Desktop/Codes./SQL_INTERPRETER/data
+def main() -> None:
+    table_to_csv = discover_csv_sources(DEFAULT_DATA_DIR)
+    row_counts = load_csvs_into_duckdb(DEFAULT_DUCKDB_PATH, table_to_csv)
+    print(json.dumps({"status": "loaded", "row_counts": row_counts}, indent=2))
 
-files = {
-    "orders": "/data/raw/olist_orders_dataset.csv",
-    "order_items": "/data/raw/olist_order_items_dataset.csv",
-    "order_payments": "/data/raw/olist_order_payments_dataset.csv",
-    "products": "/data/raw/olist_products_dataset.csv",
-    "customers": "/data/raw/olist_customers_dataset.csv",
-    "sellers": "/data/raw/olist_sellers_dataset.csv"
-}
 
-for table_name, path in files.items():
-    conn.execute(f"""
-        CREATE OR REPLACE TABLE {table_name} AS
-        SELECT *
-        FROM read_csv_auto('{path}')
-    """)
-
-    print(f"Loaded {table_name}")
-
-print("All tables loaded into DuckDB")
+if __name__ == "__main__":
+    main()

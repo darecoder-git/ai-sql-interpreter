@@ -126,17 +126,16 @@ Response with results, chart, metrics
    # Edit .env with your configuration
    ```
 
-5. **Download/prepare data**
-   ```bash
-   # Load your CSV data into DuckDB
-   python ingestion/build_schema_index.py
-   ```
+5. **Run one-time ingestion and indexing**
+  ```bash
+  # Loads CSVs -> builds DuckDB tables -> creates contextual/proposition chunks -> embeds to Chroma
+  python ingestion/index_pipeline.py
+  ```
 
-6. **Generate schema embeddings**
-   ```bash
-   # This creates the vector index for schema retrieval
-   python ingestion/embed_schema.py
-   ```
+  ```bash
+  # Force a full rebuild when data or indexing strategy changes
+  python ingestion/index_pipeline.py --force
+  ```
 
 ## 🚀 Quick Start
 

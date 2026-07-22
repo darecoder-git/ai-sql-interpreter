@@ -13,7 +13,7 @@ from backend.services.execution_service import ExecutionService
 from backend.services.chart_service import ChartService
 from backend.validation.sql_validator import SQLValidator
 
-from backend.config import DUCKDB_PATH, CHROMA_PERSIST_DIR
+from backend.config import DUCKDB_PATH, CHROMA_PERSIST_DIR, CHROMA_COLLECTION, EMBEDDING_MODEL
 from backend.monitoring.metrics import get_metrics
 
 logger = logging.getLogger(__name__)
@@ -101,7 +101,9 @@ class QueryOrchestrator:
             logger.debug("Step 1: Retrieving schema")
             schema = RetrievalService.retrieve_schema(
                 question,
-                persist_dir=self.chroma_dir
+                persist_dir=self.chroma_dir,
+                collection_name=CHROMA_COLLECTION,
+                embed_model=EMBEDDING_MODEL
             )
             
             if not schema:

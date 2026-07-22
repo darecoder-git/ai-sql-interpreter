@@ -17,6 +17,7 @@ class MetricsCollector:
     def __init__(self):
         """Initialize metrics collector."""
         self.operations: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+
         self.cache_stats = {
             "embedding_cache_hits": 0,
             "embedding_cache_misses": 0,
@@ -153,6 +154,8 @@ class MetricsCollector:
             summary["operations"][operation] = self.get_operation_stats(operation)
         
         return summary
+    
+
     
     def reset(self):
         """Reset all metrics."""

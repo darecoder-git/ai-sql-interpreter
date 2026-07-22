@@ -15,6 +15,8 @@ MODEL_NAME = os.getenv("MODEL_NAME", "gpt-4")
 
 # Vector Store Configuration
 CHROMA_PERSIST_DIR = os.getenv("CHROMA_PERSIST_DIR", "./chroma")
+CHROMA_COLLECTION = os.getenv("CHROMA_COLLECTION", "schema_metadata")
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
 
 # Cache Configuration
 CACHE_ENABLED = os.getenv("CACHE_ENABLED", "true").lower() == "true"

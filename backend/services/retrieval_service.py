@@ -2,9 +2,11 @@
 Stateless service for retrieving relevant schema information using vector search.
 Single responsibility: Find schema documents relevant to a user question.
 """
+
 import logging
 import time
 import chromadb
+import ollama
 from typing import List, Dict, Any
 from backend.services.cache_service import CacheService
 from backend.monitoring.metrics import get_metrics
@@ -20,7 +22,8 @@ class RetrievalService:
     def retrieve_schema(
         question: str,
         persist_dir: str = "./chroma",
-        collection_name: str = "schema",
+        collection_name: str = "schema_metadata",
+        embed_model: str = "nomic-embed-text",
         n_results: int = 5,
         use_cache: bool = True
     ) -> str:
@@ -54,10 +57,15 @@ class RetrievalService:
             logger.debug(f"Retrieving schema for question", extra={"question": question[:100]})
             
             client = chromadb.PersistentClient(path=persist_dir)
-            collection = client.get_or_create_collection(name=collection_name)
+            collection = client.get_collection(name=collection_name)
+
+            query_embedding = ollama.embeddings(
+                model=embed_model,
+                prompt=question
+            )["embedding"]
             
             results = collection.query(
-                query_texts=[question],
+                query_embeddings=[query_embedding],
                 n_results=n_results
             )
             
