@@ -1,4 +1,5 @@
-"""Backward-compatible entrypoint for schema indexing.
+"""
+Backward-compatible entrypoint for schema indexing.
 
 Runs the connected ingestion pipeline that:
 - loads CSVs into DuckDB

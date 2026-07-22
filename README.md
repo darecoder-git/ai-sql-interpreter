@@ -132,6 +132,8 @@ Response with results, chart, metrics
   python ingestion/index_pipeline.py
   ```
 
+  Re-running the same command performs incremental updates for only changed or new tables. Use `--force` to rebuild everything.
+
   ```bash
   # Force a full rebuild when data or indexing strategy changes
   python ingestion/index_pipeline.py --force
