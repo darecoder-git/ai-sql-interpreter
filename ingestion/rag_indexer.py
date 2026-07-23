@@ -1,12 +1,12 @@
 """RAG schema indexing utilities.
 
-This module owns schema-document construction, chunking, embedding, and Chroma indexing.
-It intentionally does not load CSV files itself; DuckDB table ingestion lives in duckdb_loader.py.
+This module owns schema-document construction, embedding, and Chroma indexing.
+It intentionally does not load CSV files; raw table ingestion lives in duckdb_loader.py.
 """
 
-import argparse
 import hashlib
 import json
+import logging
 import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -20,10 +20,15 @@ import ollama
 from ingestion.duckdb_loader import DEFAULT_DUCKDB_PATH
 
 
+logger = logging.getLogger(__name__)
+
+
 DEFAULT_CHROMA_DIR = os.getenv("CHROMA_PERSIST_DIR", "./chroma")
 DEFAULT_COLLECTION = os.getenv("CHROMA_COLLECTION", "schema_metadata")
 DEFAULT_EMBED_MODEL = os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
 DEFAULT_MANIFEST_PATH = os.getenv("INGESTION_MANIFEST_PATH", "./ingestion/index_manifest.json")
+DEFAULT_TABLE_DOC_WARN_CHARS = int(os.getenv("TABLE_DOC_WARN_CHARS", "6000"))
+DEFAULT_TABLE_DOC_MAX_CHARS = int(os.getenv("TABLE_DOC_MAX_CHARS", "12000"))
 
 
 @dataclass
@@ -42,6 +47,8 @@ class TableIndexState:
     chunk_ids: List[str]
     column_count: int
     contextual_chunk_count: int
+    document_length: int
+    oversized_document: bool
 
 
 def fetch_schema(conn: duckdb.DuckDBPyConnection) -> List[ColumnInfo]:
@@ -92,7 +99,7 @@ def fetch_table_row_counts(conn: duckdb.DuckDBPyConnection, table_names: List[st
 
 
 def build_schema_document(table_name: str, columns: List[ColumnInfo], row_count: int) -> str:
-    """Create the full schema document for one table before chunking."""
+    """Create one complete schema document per table."""
     lines = [
         f"Table: {table_name}",
         f"Estimated Rows: {row_count}",
@@ -103,69 +110,19 @@ def build_schema_document(table_name: str, columns: List[ColumnInfo], row_count:
     return "\n".join(lines)
 
 
-def split_document_into_chunks(document: str, table_name: str, chunk_size: int) -> List[Dict[str, Any]]:
-    """Split a schema document into bounded contextual chunks by line groups.
-
-    The splitter preserves line boundaries so a chunk still looks like a readable schema block.
-    chunk_type is a label stored with the chunk metadata; here it stays constant as "contextual".
-    """
-    lines = document.splitlines()
-    chunks: List[Dict[str, Any]] = []
-    current_lines: List[str] = []
-    current_size = 0
-
-    for line in lines:
-        line_size = len(line) + 1
-        if current_lines and current_size + line_size > chunk_size:
-            chunks.append(
-                {
-                    "chunk_type": "contextual",
-                    "table": table_name,
-                    "text": "\n".join(current_lines),
-                }
-            )
-            current_lines = [line]
-            current_size = line_size
-        else:
-            current_lines.append(line)
-            current_size += line_size
-
-    if current_lines:
-        chunks.append(
-            {
-                "chunk_type": "contextual",
-                "table": table_name,
-                "text": "\n".join(current_lines),
-            }
-        )
-
-    return chunks
-
-
-def build_contextual_chunks(
-    grouped_schema: Dict[str, List[ColumnInfo]],
-    table_row_counts: Dict[str, int],
-    chunk_size: int,
-) -> List[Dict[str, Any]]:
-    """Build contextual chunks from schema documents."""
-    chunks: List[Dict[str, Any]] = []
-    for table_name, columns in grouped_schema.items():
-        document = build_schema_document(
-            table_name=table_name,
-            columns=columns,
-            row_count=table_row_counts.get(table_name, 0),
-        )
-        chunks.extend(split_document_into_chunks(document, table_name, chunk_size))
-    return chunks
+def build_table_document_chunk(table_name: str, columns: List[ColumnInfo], row_count: int) -> Dict[str, Any]:
+    """Create a single contextual chunk for the full table document."""
+    text = build_schema_document(table_name, columns, row_count)
+    return {
+        "chunk_type": "contextual",
+        "table": table_name,
+        "text": text,
+        "document_length": len(text),
+    }
 
 
 def stable_chunk_id(text: str, chunk_type: str, table: str) -> str:
-    """Create a deterministic chunk id.
-
-    Example:
-        seed = "contextual::orders::Table: orders\nEstimated Rows: 10"
-        sha256(seed.encode("utf-8")).hexdigest()[:20]
-    """
+    """Create a deterministic chunk id from chunk_type + table + text."""
     seed = f"{chunk_type}::{table}::{text}".encode("utf-8")
     return hashlib.sha256(seed).hexdigest()[:20]
 
@@ -186,14 +143,7 @@ def upsert_chunks(
     collection_name: str,
     embed_model: str,
 ) -> int:
-    """Embed schema chunks with Ollama and upsert them into Chroma.
-
-    Chroma stores:
-    - ids: deterministic chunk ids
-    - documents: raw chunk text
-    - embeddings: numeric vectors returned by Ollama
-    - metadatas: table name, chunk type, timestamp
-    """
+    """Embed schema documents with Ollama and upsert them into Chroma."""
     client = chromadb.PersistentClient(path=chroma_dir)
     collection = client.get_or_create_collection(name=collection_name)
 
@@ -234,13 +184,10 @@ def delete_table_chunks(chroma_dir: str, collection_name: str, chunk_ids: List[s
     collection.delete(ids=chunk_ids)
 
 
-def table_fingerprint(csv_path: str, chunk_size: int, embed_model: str) -> str:
-    """Fingerprint table source plus indexing strategy inputs."""
+def table_fingerprint(csv_path: str, embed_model: str) -> str:
+    """Fingerprint table source plus embedding-model choice."""
     stat = os.stat(csv_path)
-    payload = (
-        f"{csv_path}|size={stat.st_size}|mtime={int(stat.st_mtime)}"
-        f"|chunk_size={chunk_size}|embed_model={embed_model}"
-    )
+    payload = f"{csv_path}|size={stat.st_size}|mtime={int(stat.st_mtime)}|embed_model={embed_model}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
@@ -266,20 +213,42 @@ def build_table_index_state(
     csv_path: str,
     row_count: int,
     columns: List[ColumnInfo],
-    chunk_size: int,
     embed_model: str,
 ) -> TableIndexState:
-    document = build_schema_document(table_name, columns, row_count)
-    chunks = split_document_into_chunks(document, table_name, chunk_size)
-    chunks_with_ids = add_chunk_ids(chunks)
+    chunk = build_table_document_chunk(table_name, columns, row_count)
+    chunk_with_id = add_chunk_ids([chunk])[0]
+    document_length = len(chunk["text"])
+    oversized_document = document_length > DEFAULT_TABLE_DOC_WARN_CHARS
+
+    if document_length > DEFAULT_TABLE_DOC_MAX_CHARS:
+        logger.error(
+            "Table document exceeds hard size limit",
+            extra={
+                "table": table_name,
+                "document_length": document_length,
+                "warn_limit": DEFAULT_TABLE_DOC_WARN_CHARS,
+                "hard_limit": DEFAULT_TABLE_DOC_MAX_CHARS,
+            },
+        )
+    elif oversized_document:
+        logger.warning(
+            "Table document exceeds recommended size threshold",
+            extra={
+                "table": table_name,
+                "document_length": document_length,
+                "warn_limit": DEFAULT_TABLE_DOC_WARN_CHARS,
+            },
+        )
     return TableIndexState(
         table_name=table_name,
         csv_path=csv_path,
-        fingerprint=table_fingerprint(csv_path, chunk_size, embed_model),
+        fingerprint=table_fingerprint(csv_path, embed_model),
         row_count=row_count,
-        chunk_ids=[chunk["id"] for chunk in chunks_with_ids],
+        chunk_ids=[chunk_with_id["id"]],
         column_count=len(columns),
-        contextual_chunk_count=len(chunks_with_ids),
+        contextual_chunk_count=1,
+        document_length=document_length,
+        oversized_document=oversized_document,
     )
 
 
@@ -288,19 +257,18 @@ def index_existing_duckdb(
     chroma_dir: str,
     collection_name: str,
     table_to_csv: Dict[str, str],
-    chunk_size: int,
     embed_model: str,
     existing_manifest: Optional[Dict[str, Any]],
     load_table_fn,
 ) -> Dict[str, Any]:
-    """Index schema chunks incrementally from already-loaded DuckDB tables."""
+    """Index schema documents incrementally from already-loaded DuckDB tables."""
     existing_tables = load_manifest_table_states(existing_manifest or {})
     changed_tables: List[str] = []
     removed_tables = sorted(set(existing_tables.keys()) - set(table_to_csv.keys()))
     added_tables = sorted(set(table_to_csv.keys()) - set(existing_tables.keys()))
 
     for table_name, csv_path in table_to_csv.items():
-        new_fingerprint = table_fingerprint(csv_path, chunk_size, embed_model)
+        new_fingerprint = table_fingerprint(csv_path, embed_model)
         old_state = existing_tables.get(table_name, {})
         if old_state.get("fingerprint") != new_fingerprint:
             changed_tables.append(table_name)
@@ -338,19 +306,17 @@ def index_existing_duckdb(
         finally:
             conn.close()
 
-        document = build_schema_document(table_name, columns, row_count)
-        chunks = split_document_into_chunks(document, table_name, chunk_size)
-        chunks_with_ids = add_chunk_ids(chunks)
+        chunk = build_table_document_chunk(table_name, columns, row_count)
+        chunk_with_id = add_chunk_ids([chunk])[0]
 
         delete_table_chunks(chroma_dir, collection_name, existing_tables.get(table_name, {}).get("chunk_ids", []))
-        upsert_chunks(chunks_with_ids, chroma_dir, collection_name, embed_model)
+        upsert_chunks([chunk_with_id], chroma_dir, collection_name, embed_model)
 
         table_state = build_table_index_state(
             table_name=table_name,
             csv_path=csv_path,
             row_count=row_count,
             columns=columns,
-            chunk_size=chunk_size,
             embed_model=embed_model,
         )
         indexed_states[table_name] = {
@@ -360,6 +326,8 @@ def index_existing_duckdb(
             "chunk_ids": table_state.chunk_ids,
             "column_count": table_state.column_count,
             "contextual_chunk_count": table_state.contextual_chunk_count,
+            "document_length": table_state.document_length,
+            "oversized_document": table_state.oversized_document,
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
 
@@ -369,7 +337,6 @@ def index_existing_duckdb(
         "chroma_dir": chroma_dir,
         "collection_name": collection_name,
         "embed_model": embed_model,
-        "chunk_size": chunk_size,
         "table_count": len(indexed_states),
         "indexed_chunk_count": sum(len(state.get("chunk_ids", [])) for state in indexed_states.values()),
         "tables": indexed_states,
@@ -391,7 +358,6 @@ def rebuild_full_index(
     collection_name: str,
     table_to_csv: Dict[str, str],
     table_row_counts: Dict[str, int],
-    chunk_size: int,
     embed_model: str,
 ) -> Dict[str, Any]:
     """Rebuild the full RAG schema index from all DuckDB tables."""
@@ -402,8 +368,11 @@ def rebuild_full_index(
         conn.close()
 
     grouped_schema = group_columns_by_table(schema)
-    contextual_chunks = build_contextual_chunks(grouped_schema, table_row_counts, chunk_size)
-    chunks_with_ids = add_chunk_ids(contextual_chunks)
+    chunks: List[Dict[str, Any]] = []
+    for table_name, columns in grouped_schema.items():
+        chunks.append(build_table_document_chunk(table_name, columns, table_row_counts.get(table_name, 0)))
+
+    chunks_with_ids = add_chunk_ids(chunks)
 
     client = chromadb.PersistentClient(path=chroma_dir)
     try:
@@ -415,23 +384,24 @@ def rebuild_full_index(
 
     table_states: Dict[str, Dict[str, Any]] = {}
     for table_name, columns in grouped_schema.items():
-        document = build_schema_document(table_name, columns, table_row_counts.get(table_name, 0))
-        table_chunks = add_chunk_ids(split_document_into_chunks(document, table_name, chunk_size))
         table_state = build_table_index_state(
             table_name=table_name,
             csv_path=table_to_csv.get(table_name, ""),
             row_count=table_row_counts.get(table_name, 0),
             columns=columns,
-            chunk_size=chunk_size,
             embed_model=embed_model,
         )
         table_states[table_name] = {
             "csv_path": table_to_csv.get(table_name, ""),
             "fingerprint": table_state.fingerprint,
             "row_count": table_row_counts.get(table_name, 0),
-            "chunk_ids": [chunk["id"] for chunk in table_chunks],
+            "chunk_ids": table_state.chunk_ids,
             "column_count": len(columns),
-            "contextual_chunk_count": len(table_chunks),
+            "contextual_chunk_count": table_state.contextual_chunk_count,
+            "document_length": table_state.document_length,
+            "oversized_document": table_state.oversized_document,
+            "document_length": table_state.document_length,
+            "oversized_document": table_state.oversized_document,
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
 
@@ -441,27 +411,15 @@ def rebuild_full_index(
         "chroma_dir": chroma_dir,
         "collection_name": collection_name,
         "embed_model": embed_model,
-        "chunk_size": chunk_size,
         "table_count": len(grouped_schema),
         "column_count": len(schema),
-        "contextual_chunk_count": len(contextual_chunks),
+        "contextual_chunk_count": len(chunks_with_ids),
         "indexed_chunk_count": chunk_count,
         "row_counts": table_row_counts,
         "tables": table_states,
     }
     write_manifest(DEFAULT_MANIFEST_PATH, manifest_payload)
     return {"status": "rebuilt", **manifest_payload}
-
-
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Index DuckDB schema into Chroma for RAG retrieval")
-    parser.add_argument("--db-path", default=DEFAULT_DUCKDB_PATH, help="DuckDB database path")
-    parser.add_argument("--chroma-dir", default=DEFAULT_CHROMA_DIR, help="Chroma persistence directory")
-    parser.add_argument("--collection", default=DEFAULT_COLLECTION, help="Chroma collection name")
-    parser.add_argument("--embed-model", default=DEFAULT_EMBED_MODEL, help="Ollama embedding model")
-    parser.add_argument("--chunk-size", type=int, default=900, help="Max chars per schema chunk")
-    parser.add_argument("--force", action="store_true", help="Force rebuild when manifest exists")
-    return parser.parse_args()
 
 
 def main() -> None:

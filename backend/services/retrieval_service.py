@@ -8,7 +8,13 @@ import time
 import chromadb
 import ollama
 from typing import List, Dict, Any
+from backend.config import (
+    RERANKER_ENABLED,
+    RERANKER_MODEL,
+    RERANKER_CANDIDATE_MULTIPLIER,
+)
 from backend.services.cache_service import CacheService
+from backend.services.reranker_service import RerankerService
 from backend.monitoring.metrics import get_metrics
 
 logger = logging.getLogger(__name__)
@@ -25,6 +31,9 @@ class RetrievalService:
         collection_name: str = "schema_metadata",
         embed_model: str = "nomic-embed-text",
         n_results: int = 5,
+        reranker_enabled: bool = RERANKER_ENABLED,
+        reranker_model: str = RERANKER_MODEL,
+        reranker_candidate_multiplier: int = RERANKER_CANDIDATE_MULTIPLIER,
         use_cache: bool = True
     ) -> str:
         """
@@ -41,7 +50,10 @@ class RetrievalService:
             Concatenated schema documents as a single string
         """
         start_time = time.time()
-        cache_key = f"{question}:{n_results}"
+        cache_key = (
+            f"{question}:{n_results}:rerank={reranker_enabled}:"
+            f"rerank_model={reranker_model}:cand_mult={reranker_candidate_multiplier}"
+        )
         
         # Check cache first
         if use_cache:
@@ -63,13 +75,28 @@ class RetrievalService:
                 model=embed_model,
                 prompt=question
             )["embedding"]
+
+            candidate_count = n_results
+            if reranker_enabled:
+                candidate_count = max(n_results, n_results * max(1, reranker_candidate_multiplier))
             
             results = collection.query(
                 query_embeddings=[query_embedding],
-                n_results=n_results
+                n_results=candidate_count
             )
             
             documents = results.get("documents", [[]])[0]
+
+            if reranker_enabled and documents:
+                documents = RerankerService.rerank_documents(
+                    query=question,
+                    documents=documents,
+                    top_n=n_results,
+                    model_name=reranker_model,
+                )
+            else:
+                documents = documents[:n_results]
+
             schema_text = "\n".join(documents) if documents else ""
             
             # Cache the result

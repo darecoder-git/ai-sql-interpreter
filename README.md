@@ -133,13 +133,28 @@ Response with results, chart, metrics
 
 6. **Build the RAG schema index**
   ```bash
-  # Creates schema documents -> splits them into contextual chunks -> embeds into Chroma
+  # Creates one schema document per table and embeds it into Chroma
   python ingestion/embed_schema.py
   ```
 
+8. **Optional: enable Hugging Face reranker**
+  ```bash
+  # Install optional dependency
+  pip install sentence-transformers
+  ```
+
+  Then set in `.env`:
+  ```bash
+  RERANKER_ENABLED=true
+  RERANKER_MODEL=BAAI/bge-reranker-base
+  RERANKER_CANDIDATE_MULTIPLIER=3
+  ```
+
+  The indexer will warn if a single table document grows beyond the recommended size threshold, but it still keeps the table as one document unless you choose to change that policy later.
+
 7. **Or run the full connected pipeline**
   ```bash
-  # Loads CSVs into DuckDB and then incrementally rebuilds only changed schema chunks
+  # Loads CSVs into DuckDB and then incrementally rebuilds only changed table documents
   python ingestion/index_pipeline.py
   ```
 

@@ -31,7 +31,6 @@ if __name__ == "__main__":
         collection_name=DEFAULT_COLLECTION,
         table_to_csv=table_to_csv,
         table_row_counts=row_counts,
-        chunk_size=900,
         embed_model=DEFAULT_EMBED_MODEL,
     )
     print(json.dumps(result, indent=2))
