@@ -1,0 +1,308 @@
+[
+  {
+    "id": "simple-001",
+    "question": "List all distinct customer states.",
+    "expected_sql": "SELECT DISTINCT customer_state FROM customers ORDER BY customer_state",
+    "category": "simple",
+    "difficulty": "easy",
+    "tags": ["distinct", "order_by"],
+    "description": "Basic DISTINCT with ORDER BY on a single column"
+  },
+  {
+    "id": "simple-002",
+    "question": "Show the first 10 orders with their status.",
+    "expected_sql": "SELECT order_id, order_status, order_purchase_timestamp FROM orders ORDER BY order_purchase_timestamp LIMIT 10",
+    "category": "simple",
+    "difficulty": "easy",
+    "tags": ["limit", "order_by"],
+    "description": "Simple SELECT with ORDER BY and LIMIT"
+  },
+  {
+    "id": "simple-003",
+    "question": "Which orders have been canceled?",
+    "expected_sql": "SELECT order_id, customer_id, order_purchase_timestamp FROM orders WHERE order_status = 'canceled' ORDER BY order_purchase_timestamp DESC",
+    "category": "simple",
+    "difficulty": "easy",
+    "tags": ["filter", "where"],
+    "description": "Filter by a specific status value"
+  },
+  {
+    "id": "simple-004",
+    "question": "Show all sellers from Sao Paulo state.",
+    "expected_sql": "SELECT seller_id, seller_city, seller_zip_code_prefix FROM sellers WHERE seller_state = 'SP' ORDER BY seller_city",
+    "category": "simple",
+    "difficulty": "easy",
+    "tags": ["filter", "where"],
+    "description": "Filter sellers by state"
+  },
+  {
+    "id": "simple-005",
+    "question": "How many products have a listed category?",
+    "expected_sql": "SELECT COUNT(*) AS product_count FROM products WHERE product_category_name IS NOT NULL",
+    "category": "simple",
+    "difficulty": "easy",
+    "tags": ["count", "null_check"],
+    "description": "COUNT with IS NOT NULL filter"
+  },
+  {
+    "id": "agg-001",
+    "question": "What is the total number of orders per order status?",
+    "expected_sql": "SELECT order_status, COUNT(*) AS order_count FROM orders GROUP BY order_status ORDER BY order_count DESC",
+    "category": "aggregation",
+    "difficulty": "easy",
+    "tags": ["count", "group_by"],
+    "description": "Simple COUNT GROUP BY"
+  },
+  {
+    "id": "agg-002",
+    "question": "What is the average payment value by payment type?",
+    "expected_sql": "SELECT payment_type, AVG(payment_value) AS avg_payment_value FROM order_payments GROUP BY payment_type ORDER BY avg_payment_value DESC",
+    "category": "aggregation",
+    "difficulty": "easy",
+    "tags": ["avg", "group_by"],
+    "description": "AVG GROUP BY on payment type"
+  },
+  {
+    "id": "agg-003",
+    "question": "What is the total revenue from order items per seller?",
+    "expected_sql": "SELECT seller_id, SUM(price) AS total_revenue FROM order_items GROUP BY seller_id ORDER BY total_revenue DESC LIMIT 10",
+    "category": "aggregation",
+    "difficulty": "easy",
+    "tags": ["sum", "group_by", "limit"],
+    "description": "SUM GROUP BY with LIMIT"
+  },
+  {
+    "id": "agg-004",
+    "question": "What is the maximum and minimum freight value across all order items?",
+    "expected_sql": "SELECT MAX(freight_value) AS max_freight, MIN(freight_value) AS min_freight, AVG(freight_value) AS avg_freight FROM order_items",
+    "category": "aggregation",
+    "difficulty": "easy",
+    "tags": ["max", "min", "avg"],
+    "description": "Multiple aggregate functions without GROUP BY"
+  },
+  {
+    "id": "agg-005",
+    "question": "How many orders were placed by each customer state?",
+    "expected_sql": "SELECT c.customer_state, COUNT(DISTINCT o.order_id) AS order_count FROM orders AS o JOIN customers AS c ON o.customer_id = c.customer_id GROUP BY c.customer_state ORDER BY order_count DESC",
+    "category": "aggregation",
+    "difficulty": "medium",
+    "tags": ["count_distinct", "group_by", "join"],
+    "description": "COUNT DISTINCT with JOIN"
+  },
+  {
+    "id": "agg-006",
+    "question": "What is the total number of payment installments used per payment type?",
+    "expected_sql": "SELECT payment_type, SUM(payment_installments) AS total_installments, AVG(payment_installments) AS avg_installments FROM order_payments GROUP BY payment_type ORDER BY total_installments DESC",
+    "category": "aggregation",
+    "difficulty": "easy",
+    "tags": ["sum", "avg", "group_by"],
+    "description": "Multiple aggregations on installment data"
+  },
+  {
+    "id": "join-001",
+    "question": "Show order IDs along with the state of the customer who placed them.",
+    "expected_sql": "SELECT o.order_id, o.order_status, c.customer_state FROM orders AS o JOIN customers AS c ON o.customer_id = c.customer_id ORDER BY o.order_purchase_timestamp DESC LIMIT 20",
+    "category": "join",
+    "difficulty": "easy",
+    "tags": ["inner_join", "two_table"],
+    "description": "Simple two-table JOIN"
+  },
+  {
+    "id": "join-002",
+    "question": "Which sellers are in the same state as their customers? Show seller and customer state.",
+    "expected_sql": "SELECT DISTINCT oi.seller_id, s.seller_state, c.customer_state FROM order_items AS oi JOIN orders AS o ON oi.order_id = o.order_id JOIN customers AS c ON o.customer_id = c.customer_id JOIN sellers AS s ON oi.seller_id = s.seller_id WHERE s.seller_state = c.customer_state ORDER BY s.seller_state LIMIT 20",
+    "category": "join",
+    "difficulty": "hard",
+    "tags": ["four_table_join", "filter_on_join"],
+    "description": "Four-table join with a cross-table filter condition"
+  },
+  {
+    "id": "join-003",
+    "question": "What is the total price and freight per order?",
+    "expected_sql": "SELECT order_id, SUM(price) AS total_price, SUM(freight_value) AS total_freight FROM order_items GROUP BY order_id ORDER BY total_price DESC LIMIT 10",
+    "category": "aggregation",
+    "difficulty": "easy",
+    "tags": ["sum", "group_by"],
+    "description": "Aggregate price and freight per order"
+  },
+  {
+    "id": "join-004",
+    "question": "Show each order with its total payment value and number of payment installments.",
+    "expected_sql": "SELECT order_id, SUM(payment_value) AS total_payment, SUM(payment_installments) AS total_installments FROM order_payments GROUP BY order_id ORDER BY total_payment DESC LIMIT 10",
+    "category": "aggregation",
+    "difficulty": "medium",
+    "tags": ["sum", "group_by"],
+    "description": "Aggregate payment totals per order"
+  },
+  {
+    "id": "timeseries-001",
+    "question": "Show the monthly order count for 2018.",
+    "expected_sql": "SELECT DATE_TRUNC('month', order_purchase_timestamp) AS month, COUNT(*) AS order_count FROM orders WHERE order_purchase_timestamp >= '2018-01-01' AND order_purchase_timestamp < '2019-01-01' GROUP BY month ORDER BY month",
+    "category": "time_series",
+    "difficulty": "medium",
+    "tags": ["date_trunc", "filter_by_year", "group_by"],
+    "description": "Monthly aggregation filtered to a single year"
+  },
+  {
+    "id": "timeseries-002",
+    "question": "How many orders were placed each year?",
+    "expected_sql": "SELECT DATE_PART('year', order_purchase_timestamp) AS year, COUNT(*) AS order_count FROM orders GROUP BY year ORDER BY year",
+    "category": "time_series",
+    "difficulty": "easy",
+    "tags": ["date_part", "group_by_year"],
+    "description": "Annual order count using DATE_PART"
+  },
+  {
+    "id": "timeseries-003",
+    "question": "What was the total revenue per month in 2017?",
+    "expected_sql": "SELECT DATE_TRUNC('month', o.order_purchase_timestamp) AS month, SUM(oi.price) AS total_revenue FROM orders AS o JOIN order_items AS oi ON o.order_id = oi.order_id WHERE o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01' GROUP BY month ORDER BY month",
+    "category": "time_series",
+    "difficulty": "medium",
+    "tags": ["date_trunc", "sum", "join", "filter_by_year"],
+    "description": "Monthly revenue with join and year filter"
+  },
+  {
+    "id": "timeseries-004",
+    "question": "How many orders were delivered late (after the estimated delivery date)?",
+    "expected_sql": "SELECT COUNT(*) AS late_deliveries FROM orders WHERE order_delivered_customer_date > order_estimated_delivery_date AND order_delivered_customer_date IS NOT NULL",
+    "category": "time_series",
+    "difficulty": "medium",
+    "tags": ["date_comparison", "null_check"],
+    "description": "Compare two date columns with NULL guard"
+  },
+  {
+    "id": "having-001",
+    "question": "Which product categories have more than 500 products?",
+    "expected_sql": "SELECT product_category_name, COUNT(*) AS product_count FROM products WHERE product_category_name IS NOT NULL GROUP BY product_category_name HAVING COUNT(*) > 500 ORDER BY product_count DESC",
+    "category": "aggregation",
+    "difficulty": "medium",
+    "tags": ["having", "count", "group_by"],
+    "description": "HAVING clause to filter aggregated groups"
+  },
+  {
+    "id": "having-002",
+    "question": "Which sellers have total sales exceeding 10000?",
+    "expected_sql": "SELECT seller_id, SUM(price) AS total_sales FROM order_items GROUP BY seller_id HAVING SUM(price) > 10000 ORDER BY total_sales DESC",
+    "category": "aggregation",
+    "difficulty": "medium",
+    "tags": ["having", "sum", "group_by"],
+    "description": "HAVING with SUM threshold"
+  },
+  {
+    "id": "subquery-001",
+    "question": "Show customers who have placed more than 2 orders.",
+    "expected_sql": "SELECT c.customer_id, c.customer_unique_id, c.customer_state FROM customers AS c WHERE c.customer_id IN (SELECT o.customer_id FROM orders AS o GROUP BY o.customer_id HAVING COUNT(*) > 2)",
+    "category": "subquery",
+    "difficulty": "hard",
+    "tags": ["in_subquery", "having"],
+    "description": "IN subquery with HAVING"
+  },
+  {
+    "id": "subquery-002",
+    "question": "What is the average order value for orders that used credit card?",
+    "expected_sql": "SELECT AVG(order_total) AS avg_order_value FROM (SELECT order_id, SUM(payment_value) AS order_total FROM order_payments WHERE payment_type = 'credit_card' GROUP BY order_id) AS credit_card_orders",
+    "category": "subquery",
+    "difficulty": "hard",
+    "tags": ["derived_table", "avg", "filter"],
+    "description": "AVG on a derived table subquery filtered by payment type"
+  },
+  {
+    "id": "cte-001",
+    "question": "Using a CTE, find the top 5 customers by total spending.",
+    "expected_sql": "WITH customer_spending AS (SELECT o.customer_id, SUM(oi.price) AS total_spent FROM orders AS o JOIN order_items AS oi ON o.order_id = oi.order_id GROUP BY o.customer_id) SELECT cs.customer_id, c.customer_state, cs.total_spent FROM customer_spending AS cs JOIN customers AS c ON cs.customer_id = c.customer_id ORDER BY cs.total_spent DESC LIMIT 5",
+    "category": "cte",
+    "difficulty": "hard",
+    "tags": ["cte", "join", "sum", "limit"],
+    "description": "CTE to compute per-customer spend then join back to customers"
+  },
+  {
+    "id": "cte-002",
+    "question": "Using a CTE, find the top 3 product categories by total revenue.",
+    "expected_sql": "WITH category_revenue AS (SELECT p.product_category_name, SUM(oi.price) AS total_revenue FROM order_items AS oi JOIN products AS p ON oi.product_id = p.product_id WHERE p.product_category_name IS NOT NULL GROUP BY p.product_category_name) SELECT product_category_name, total_revenue FROM category_revenue ORDER BY total_revenue DESC LIMIT 3",
+    "category": "cte",
+    "difficulty": "hard",
+    "tags": ["cte", "join", "sum", "null_check"],
+    "description": "CTE with two-table join for category revenue"
+  },
+  {
+    "id": "window-001",
+    "question": "Rank sellers by total revenue using a window function.",
+    "expected_sql": "SELECT seller_id, SUM(price) AS total_revenue, RANK() OVER (ORDER BY SUM(price) DESC) AS revenue_rank FROM order_items GROUP BY seller_id ORDER BY revenue_rank LIMIT 20",
+    "category": "window",
+    "difficulty": "hard",
+    "tags": ["rank", "window_function", "sum"],
+    "description": "RANK() window function over grouped revenue"
+  },
+  {
+    "id": "window-002",
+    "question": "For each order, show the cumulative payment value ordered by payment sequence.",
+    "expected_sql": "SELECT order_id, payment_sequential, payment_value, SUM(payment_value) OVER (PARTITION BY order_id ORDER BY payment_sequential) AS cumulative_payment FROM order_payments ORDER BY order_id, payment_sequential LIMIT 50",
+    "category": "window",
+    "difficulty": "hard",
+    "tags": ["sum_over", "partition_by", "running_total"],
+    "description": "Running total with PARTITION BY using window SUM"
+  },
+  {
+    "id": "case-001",
+    "question": "Classify orders as 'domestic' if the customer state is SP, else 'other'.",
+    "expected_sql": "SELECT o.order_id, c.customer_state, CASE WHEN c.customer_state = 'SP' THEN 'domestic' ELSE 'other' END AS region FROM orders AS o JOIN customers AS c ON o.customer_id = c.customer_id LIMIT 20",
+    "category": "case",
+    "difficulty": "medium",
+    "tags": ["case_when", "join"],
+    "description": "CASE WHEN with a join for classification"
+  },
+  {
+    "id": "case-002",
+    "question": "Classify each payment by value: low if below 100, medium if 100 to 500, high if above 500.",
+    "expected_sql": "SELECT order_id, payment_value, CASE WHEN payment_value < 100 THEN 'low' WHEN payment_value BETWEEN 100 AND 500 THEN 'medium' ELSE 'high' END AS value_tier FROM order_payments ORDER BY payment_value DESC LIMIT 20",
+    "category": "case",
+    "difficulty": "medium",
+    "tags": ["case_when", "between"],
+    "description": "Multi-tier CASE WHEN classification"
+  },
+  {
+    "id": "multijoin-001",
+    "question": "What were the top 5 products by revenue in 2018?",
+    "expected_sql": "SELECT p.product_id, p.product_category_name, SUM(oi.price) AS revenue FROM order_items AS oi JOIN products AS p ON oi.product_id = p.product_id JOIN orders AS o ON oi.order_id = o.order_id WHERE o.order_purchase_timestamp >= '2018-01-01' AND o.order_purchase_timestamp < '2019-01-01' GROUP BY p.product_id, p.product_category_name ORDER BY revenue DESC LIMIT 5",
+    "category": "join",
+    "difficulty": "medium",
+    "tags": ["three_table_join", "sum", "date_filter"],
+    "description": "Three-table join with date filter and revenue aggregation"
+  },
+  {
+    "id": "multijoin-002",
+    "question": "Which sellers had the highest total sales value?",
+    "expected_sql": "SELECT s.seller_id, s.seller_state, SUM(oi.price) AS total_sales FROM order_items AS oi JOIN sellers AS s ON oi.seller_id = s.seller_id GROUP BY s.seller_id, s.seller_state ORDER BY total_sales DESC LIMIT 10",
+    "category": "join",
+    "difficulty": "medium",
+    "tags": ["two_table_join", "sum", "limit"],
+    "description": "Two-table join aggregating seller revenue"
+  },
+  {
+    "id": "multijoin-003",
+    "question": "Which customer states have the highest number of orders?",
+    "expected_sql": "SELECT c.customer_state, COUNT(DISTINCT o.order_id) AS order_count FROM orders AS o JOIN customers AS c ON o.customer_id = c.customer_id GROUP BY c.customer_state ORDER BY order_count DESC",
+    "category": "join",
+    "difficulty": "medium",
+    "tags": ["two_table_join", "count_distinct"],
+    "description": "Count distinct orders per customer state with join"
+  },
+  {
+    "id": "null-001",
+    "question": "How many products are missing a category name?",
+    "expected_sql": "SELECT COUNT(*) AS missing_category_count FROM products WHERE product_category_name IS NULL",
+    "category": "null_handling",
+    "difficulty": "easy",
+    "tags": ["is_null", "count"],
+    "description": "COUNT with IS NULL filter"
+  },
+  {
+    "id": "null-002",
+    "question": "Show orders where the delivery date is missing.",
+    "expected_sql": "SELECT order_id, order_status, order_purchase_timestamp FROM orders WHERE order_delivered_customer_date IS NULL ORDER BY order_purchase_timestamp DESC LIMIT 20",
+    "category": "null_handling",
+    "difficulty": "easy",
+    "tags": ["is_null", "filter"],
+    "description": "Filter for NULL delivery dates"
+  }
+]

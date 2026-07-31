@@ -192,6 +192,28 @@ curl -X POST http://localhost:8000/query \
   -d '{"question": "What were the top 5 products by revenue?"}'
 ```
 
+### Evaluation Dataset and Metrics
+
+A benchmark dataset is now included at [data/evaluation_dataset.json](data/evaluation_dataset.json) and can be run with:
+
+```bash
+python -m backend.monitoring.evaluation_runner --dataset data/evaluation_dataset.json --output data/evaluation_results.json
+```
+
+The runner emits production-grade metrics such as:
+- success rate
+- exact match rate
+- execution success rate
+- mean/median/p95/p99 latency
+- error breakdown
+- average repair attempts
+
+You can also trigger it over HTTP:
+
+```bash
+curl -X POST http://localhost:8000/evaluation/run
+```
+
 ## 📡 API Documentation
 
 ### Endpoints

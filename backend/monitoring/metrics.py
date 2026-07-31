@@ -30,6 +30,7 @@ class MetricsCollector:
         }
         self.error_counts: Dict[str, int] = defaultdict(int)
         self.llm_calls = 0
+        self.evaluation_summary: Dict[str, Any] = {}
     
     def record_operation(
         self,
@@ -135,6 +136,10 @@ class MetricsCollector:
         
         return stats
     
+    def record_evaluation_summary(self, summary: Dict[str, Any]):
+        """Store the latest offline evaluation summary."""
+        self.evaluation_summary = summary
+
     def get_summary(self) -> Dict[str, Any]:
         """
         Get comprehensive metrics summary.
@@ -148,6 +153,7 @@ class MetricsCollector:
             "total_errors": sum(self.error_counts.values()),
             "cache_stats": self.get_cache_stats(),
             "operations": {},
+            "evaluation": self.evaluation_summary,
         }
         
         for operation in self.operations.keys():
@@ -172,6 +178,7 @@ class MetricsCollector:
         }
         self.error_counts.clear()
         self.llm_calls = 0
+        self.evaluation_summary = {}
 
 
 # Global metrics instance

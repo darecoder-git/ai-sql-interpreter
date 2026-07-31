@@ -10,6 +10,7 @@ from backend.pipelines.query_orchestrator import QueryOrchestrator
 from backend.config import DUCKDB_PATH, CHROMA_PERSIST_DIR, LOG_LEVEL
 from backend.monitoring.logger import setup_logger
 from backend.monitoring.metrics import get_metrics
+from backend.monitoring.evaluation import compute_evaluation_metrics, load_evaluation_dataset
 
 # Setup logging
 root_logger = setup_logger("ai-sql-interpreter", LOG_LEVEL)
@@ -47,6 +48,7 @@ class MetricsResponse(BaseModel):
     total_errors: int
     cache_stats: dict
     operations: dict
+    evaluation: dict | None = None
 
 
 @app.get("/health")
@@ -137,12 +139,26 @@ def get_system_metrics():
     logger.debug("Metrics endpoint called")
     metrics = get_metrics().get_summary()
     
+    evaluation_payload = None
+    evaluation_dataset_path = "data/evaluation_dataset.json"
+    try:
+        examples = load_evaluation_dataset(evaluation_dataset_path)
+        if examples:
+            evaluation_payload = {
+                "dataset_name": "evaluation_dataset",
+                "sample_count": len(examples),
+                "available_examples": [example.id for example in examples],
+            }
+    except Exception as exc:  # pragma: no cover - defensive fallback
+        logger.warning("Evaluation dataset unavailable", extra={"error": str(exc)})
+
     return MetricsResponse(
         timestamp=metrics["timestamp"],
         llm_calls=metrics["llm_calls"],
         total_errors=metrics["total_errors"],
         cache_stats=metrics["cache_stats"],
-        operations=metrics["operations"]
+        operations=metrics["operations"],
+        evaluation=metrics.get("evaluation") or evaluation_payload
     )
 
 
@@ -159,6 +175,15 @@ def get_cache_stats():
     """Get cache statistics for all cache types."""
     logger.debug("Cache stats endpoint called")
     return get_metrics().get_cache_stats()
+
+
+@app.post("/evaluation/run")
+def run_evaluation_endpoint():
+    """Run the offline evaluation dataset and return aggregate metrics."""
+    from backend.monitoring.evaluation_runner import run_evaluation
+
+    summary = run_evaluation("data/evaluation_dataset.json", "data/evaluation_results.json")
+    return summary
 
 
 if __name__ == "__main__":
